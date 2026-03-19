@@ -1,0 +1,12 @@
+{
+  "name": "inky-example-node",
+  "version": "1.0.0",
+  "description": "Example: Using Inky email framework with Node.js",
+  "scripts": {
+    "build": "node build.js",
+    "send": "node send.js"
+  },
+  "dependencies": {
+    "inky-wasm": "^2.0.0"
+  }
+}
