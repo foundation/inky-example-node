@@ -1,0 +1,49 @@
+<!-- Node deviation from the PHP reference (see SUITE.md "03 — data-merge" and
+     this repo's own README "Node exception"): the WASM binding has no
+     filesystem access, so it cannot resolve <layout src="...">. The PHP
+     version of this template wraps this same content in the shared brand
+     layout via `build()`; here it stands alone and goes straight through
+     `transformWithData()` (wasm's transform_with_data), which merges data
+     and transforms components in one call but never touches disk. None of
+     this example's required markers (order number, 3 line-item rows, no
+     leftover un-merged template syntax) depend on the layout, so the lesson
+     — variables, a conditional, and a loop rendered as real <tr> rows —
+     carries over unchanged. -->
+<container>
+  <row>
+    <column lg="12">
+      <h1>Order {{ order_number }} confirmed</h1>
+      <p>Thanks, {{ customer.name }}! Here's what's roasting for you.</p>
+      {% if gift %}
+      <callout color="primary">This order is a gift: &ldquo;{{ gift_message }}&rdquo;</callout>
+      {% endif %}
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+        <tr>
+          <th align="left">Item</th>
+          <th align="right">Qty</th>
+          <th align="right">Price</th>
+        </tr>
+        <!-- <raw> here is defense-in-depth, not load-bearing: transformWithData
+             merges data and transforms components in the SAME call, so the
+             loop expands into real <tr> rows before the HTML parser runs —
+             it would work without <raw> too. It becomes load-bearing only
+             when template tags must SURVIVE a build unexpanded, to be filled
+             in by a separate templating pass later (see 10-twig-cms, and
+             SUITE.md porting note #4). -->
+        <raw>
+        {% for item in items %}
+        <tr class="line-item">
+          <td>{{ item.name }}</td>
+          <td align="right">{{ item.qty }}</td>
+          <td align="right">{{ item.price }}</td>
+        </tr>
+        {% endfor %}
+        </raw>
+        <tr>
+          <td colspan="2" align="right"><strong>Total</strong></td>
+          <td align="right"><strong>{{ total }}</strong></td>
+        </tr>
+      </table>
+    </column>
+  </row>
+</container>

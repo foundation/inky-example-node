@@ -1,12 +1,18 @@
 {
   "name": "inky-example-node",
-  "version": "1.0.0",
-  "description": "Example: Using Inky email framework with Node.js",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Inky example suite: Node.js port (WASM binding + inky CLI subprocess)",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
-    "build": "node build.js",
-    "send": "node send.js"
+    "examples": "node run-all.mjs",
+    "verify": "node run-all.mjs --verify",
+    "send": "node send.mjs"
   },
   "dependencies": {
-    "inky-wasm": "^2.0.0"
+    "nunjucks": "^3.2.4"
   }
 }
