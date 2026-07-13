@@ -1,13 +1,4 @@
-<!-- Node deviation from the PHP reference (see SUITE.md "05 — plain-text" and
-     this repo's own README "Node exception"): the WASM binding has no
-     filesystem access, so it cannot resolve <layout src="...">. The PHP
-     version wraps this same content in the shared brand layout via
-     `build()`; here it stands alone and goes straight through `transform()`
-     + `toPlainText()` (wasm's transform + to_plain_text), neither of which
-     touch disk. The required markers (the headline present, case-
-     insensitively, in both outputs; no "<" in the .txt) don't depend on the
-     layout, so the lesson — deriving a plain-text alternative from the same
-     source — carries over unchanged. -->
+<layout src="../../shared/layout.html" title="Your weekly Northwind Coffee digest">
 <container>
   <row>
     <column lg="12">

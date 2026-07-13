@@ -13,13 +13,14 @@ ten examples, against the same required output markers, exist here.
 
 ## The Node exception — read this first
 
-**The WASM/Node binding has no pipeline API.** `inky`'s WASM build
+**The WASM/Node binding has no `build`.** `inky`'s WASM build
 (`bindings/node`) runs in a sandboxed WASM runtime with no filesystem
 access, so it cannot resolve `<layout src="...">`, `<include src="...">`,
 or `<link href="*.scss">` — those all require reading files relative to a
-`base_path`. That rules out `build`, and (for templates that use a
-filesystem-dependent layout) also affects how far `validate`/`migrate` can
-go end-to-end. What the WASM binding DOES export directly (see
+`base_path`, which only `build` needs. `validate` and
+`migrate`/`migrate_with_details` take a template string directly and never
+touch disk, so they're fully available in WASM — the gap is `build`
+alone. What the WASM binding DOES export directly (see
 `bindings/node/inky.d.ts`): `transform`, `transform_with_config`,
 `transform_inline`, `transform_with_data`, `transform_hybrid`,
 `to_plain_text`, `migrate`, `migrate_with_details`, `validate`,
@@ -28,22 +29,21 @@ component/text transforms.
 
 So this port uses **two driver paths**, chosen per example:
 
-- **WASM binding directly** (`lib/wasm.mjs`) — examples **01, 03, 05, 06,
-  07**. These either never needed a layout (06's `validate`, 07's
-  `migrate`/`transformInline` — the legacy template and its migrated form
-  are bare components, no filesystem refs), or had their template
-  simplified to drop the shared layout specifically because the lesson
-  doesn't depend on it (03, 05 — see each template's own header comment
-  for the deviation and why none of that example's required markers are
-  affected).
-- **`inky` CLI subprocess** (`lib/cli.mjs`) — examples **02, 04, 08, 09,
-  10**. These need real `<layout>`/`<include>`/`<link href="*.scss">`
-  resolution (02, 04, 08, and both capstones' `emails/` trees), or (08
-  specifically) an option the WASM binding doesn't expose at all
-  (`bulletproof_buttons` — `transform_hybrid()` takes no such parameter).
-  Every such example shells out to a real `inky build`/`validate`/`migrate`
-  invocation rather than faking the API surface, and says so in its own
-  header comment.
+- **WASM binding directly** (`lib/wasm.mjs`) — examples **01, 06, 07**.
+  These never needed a layout: 06's `validate` and 07's
+  `migrate`/`transformInline` operate on a legacy template and its migrated
+  form that are bare components with no filesystem refs, and neither
+  `validate` nor `migrate` needs `build`'s filesystem resolution in the
+  first place — exactly the gap above, and exactly why these two land on
+  WASM directly instead of the CLI.
+- **`inky` CLI subprocess** (`lib/cli.mjs`) — examples **02, 03, 04, 05,
+  08, 09, 10**. These need real `<layout>`/`<include>`/`<link
+  href="*.scss">` resolution (02, 03, 04, 05, 08, and both capstones'
+  `emails/` trees), or (08 specifically) an option the WASM binding
+  doesn't expose at all (`bulletproof_buttons` — `transform_hybrid()`
+  takes no such parameter). Every such example shells out to a real `inky
+  build`/`validate`/`migrate` invocation rather than faking the API
+  surface, and says so in its own header comment.
 
 **Exact command used** (see `lib/cli.mjs`): the prebuilt release binary at
 `../inky/target/release/inky`, if present; otherwise falls back to
@@ -92,9 +92,9 @@ npm run verify       # same, plus greps every output for its required markers
 |---|------|---------|------|
 | [01-quickstart](examples/01-quickstart) | quickstart | The smallest possible thing Inky does: `transform()` turns a `<button>` into table markup, no layout or data involved. | WASM |
 | [02-build-pipeline](examples/02-build-pipeline) | build-pipeline | The full build pipeline in one call: shared layout + includes + a linked SCSS theme, all resolved and inlined. | CLI |
-| [03-data-merge](examples/03-data-merge) | data-merge | Merging JSON data into a template: variables, a conditional, and a loop rendered as real `<tr>` rows. | WASM (`transformWithData`) |
+| [03-data-merge](examples/03-data-merge) | data-merge | Merging JSON data into a template: variables, a conditional, and a loop rendered as real `<tr>` rows. | CLI (`--data`) |
 | [04-theming](examples/04-theming) | theming | Building the identical template twice with a different linked SCSS theme each time. | CLI (stdin + cwd) |
-| [05-plain-text](examples/05-plain-text) | plain-text | Deriving a plain-text alternative alongside the HTML for multipart transactional email. | WASM (`transform` + `toPlainText`) |
+| [05-plain-text](examples/05-plain-text) | plain-text | Deriving a plain-text alternative alongside the HTML for multipart transactional email. | CLI (`--plain-text`) |
 | [06-validate-gate](examples/06-validate-gate) | validate-gate | Using `validate()` as a pre-send CI gate: block on errors, let warnings through. | WASM |
 | [07-migrate](examples/07-migrate) | migrate | Upgrading a v1 Inky template to v2 syntax programmatically, with a reviewable change report. | WASM (`migrateWithDetails` + `transformInline`) |
 | [08-outlook-hybrid](examples/08-outlook-hybrid) | outlook-hybrid | Building for Outlook desktop: hybrid column layout, bulletproof VML buttons, `<outlook>`/`<not-outlook>` branching. | CLI |
@@ -139,13 +139,6 @@ referencing `shared/` — see SUITE.md's "two fixture conventions" for why.
 
 ## Porting deviations from the PHP reference (report these, don't hide them)
 
-- **03-data-merge** and **05-plain-text** drop the shared `<layout>` that
-  the PHP originals use. Both examples' required markers never depended
-  on the layout (order number / line-item rows / no leftover template
-  syntax for 03; headline present + no `<` in the `.txt` for 05), and the
-  WASM-only path (`transformWithData`/`transform`+`toPlainText`) has no
-  way to resolve one anyway. Documented in each template's own header
-  comment.
 - **07-migrate**'s "build the migrated template" step uses WASM's
   `transformInline()` instead of shelling out to the CLI, since
   `legacy-v1.inky` (and its migrated v2 form) never references a shared

@@ -1,14 +1,4 @@
-<!-- Node deviation from the PHP reference (see SUITE.md "03 — data-merge" and
-     this repo's own README "Node exception"): the WASM binding has no
-     filesystem access, so it cannot resolve <layout src="...">. The PHP
-     version of this template wraps this same content in the shared brand
-     layout via `build()`; here it stands alone and goes straight through
-     `transformWithData()` (wasm's transform_with_data), which merges data
-     and transforms components in one call but never touches disk. None of
-     this example's required markers (order number, 3 line-item rows, no
-     leftover un-merged template syntax) depend on the layout, so the lesson
-     — variables, a conditional, and a loop rendered as real <tr> rows —
-     carries over unchanged. -->
+<layout src="../../shared/layout.html" title="Your Northwind Coffee order confirmation">
 <container>
   <row>
     <column lg="12">
@@ -23,13 +13,10 @@
           <th align="right">Qty</th>
           <th align="right">Price</th>
         </tr>
-        <!-- <raw> here is defense-in-depth, not load-bearing: transformWithData
-             merges data and transforms components in the SAME call, so the
-             loop expands into real <tr> rows before the HTML parser runs —
-             it would work without <raw> too. It becomes load-bearing only
-             when template tags must SURVIVE a build unexpanded, to be filled
-             in by a separate templating pass later (see 10-twig-cms, and
-             SUITE.md porting note #4). -->
+        <!-- <raw> here is defense-in-depth: because we pass `data` to build(), the
+             loop expands into real <tr> rows BEFORE the HTML parser runs, so it
+             works without <raw> too. It becomes load-bearing when template tags
+             must SURVIVE the build (a cached shell rendered later - see example 10). -->
         <raw>
         {% for item in items %}
         <tr class="line-item">

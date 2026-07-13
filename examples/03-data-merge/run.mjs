@@ -8,30 +8,37 @@
  * load-bearing (contrast with 10-twig-cms, where the same tag IS
  * load-bearing).
  *
- * NODE PATH: this example uses the WASM binding directly
- * (transformWithData — wasm's transform_with_data), not the CLI. See
- * order.inky's header comment and this repo's README "Node exception" for
- * why the shared layout is dropped here (the WASM binding has no
- * filesystem access, so it can't resolve <layout src="...">) and why none
- * of this example's required markers depend on it.
+ * NODE EXCEPTION: order.inky wraps its content in the same shared brand
+ * <layout src="../../shared/layout.html"> the PHP reference uses, which
+ * requires filesystem resolution the WASM binding doesn't have (see this
+ * repo's README "Node exception"). This example shells out to the `inky`
+ * CLI (`inky build --data`) as a subprocess instead — see lib/cli.mjs.
+ * order.inky and data.json are byte-identical to the PHP reference; only
+ * the driver differs.
  */
 
-import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { inkyExample } from "../../bootstrap.mjs";
-import { transformWithData } from "../../lib/wasm.mjs";
+import { buildFile } from "../../lib/cli.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const dist = inkyExample("03-data-merge");
 
-const source = fs.readFileSync(path.join(__dirname, "order.inky"), "utf-8");
-const data = JSON.parse(fs.readFileSync(path.join(__dirname, "data.json"), "utf-8"));
+// base_path (this file's own directory, examples/03-data-merge/) anchors
+// order.inky's <layout src="../../shared/layout.html"> — the CLI's
+// single-file build derives base_path from the input file's own parent
+// directory, exactly like passing __DIR__ to Inky::build() in PHP.
+const input = path.join(__dirname, "order.inky");
+const output = path.join(dist, "order.html");
+const data = path.join(__dirname, "data.json");
 
-// transformWithData turns on MiniJinja merging; a plain transform() would
-// leave {{ }} / {% %} untouched (useful when an ESP does its own merging).
-const html = transformWithData(source, data);
+// --data turns on MiniJinja merging; without it {{ }} / {% %} pass through
+// untouched (useful when an ESP does its own merging).
+const { html, warnings } = buildFile(input, { output, data });
 
-fs.writeFileSync(path.join(dist, "order.html"), html);
+for (const warning of warnings) {
+  console.error(`warning: ${warning}`);
+}
 
 console.log(`order.html: ${Buffer.byteLength(html)} bytes`);
