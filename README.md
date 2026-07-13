@@ -126,7 +126,7 @@ bootstrap.mjs           dist-dir helper (inkyExample()) shared by every run.mjs
 lib/wasm.mjs            thin wrapper around the WASM binding (../inky/bindings/node)
 lib/cli.mjs             subprocess wrapper around the inky CLI (build/validate/migrate)
 lib/email-renderer.mjs  EmailRenderer — Node port of src/EmailRenderer.php (example 09)
-shared/                 brand layout, includes, SCSS themes used by examples 02, 04, 08
+shared/                 brand layout, includes, SCSS themes used by examples 02-05 and 08
 examples/NN-name/       one directory per example: run.mjs (tutorial) + verify.mjs (smoke test)
 dist/                   build output (generated, gitignored)
 run-all.mjs             runs every example (npm run examples / verify)
