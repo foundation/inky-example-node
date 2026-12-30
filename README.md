@@ -13,35 +13,40 @@ ten examples, against the same required output markers, exist here.
 
 ## The Node exception — read this first
 
-**The WASM/Node binding has no `build`.** `inky`'s WASM build
-(`bindings/node`) runs in a sandboxed WASM runtime with no filesystem
-access, so it cannot resolve `<layout src="...">`, `<include src="...">`,
-or `<link href="*.scss">` — those all require reading files relative to a
-`base_path`, which only `build` needs. `validate` and
-`migrate`/`migrate_with_details` take a template string directly and never
-touch disk, so they're fully available in WASM — the gap is `build`
-alone. What the WASM binding DOES export directly (see
-`bindings/node/inky.d.ts`): `transform`, `transform_with_config`,
-`transform_inline`, `transform_with_data`, `transform_hybrid`,
-`to_plain_text`, `migrate`, `migrate_with_details`, `validate`,
-`validate_with_config`, `version` — all filesystem-free, single-call
-component/text transforms.
+**These examples were written before the Node package had `build`, and
+their build examples still go through the `inky` CLI.** Since Inky
+2.0.0-beta.13 the Node package (`@foundation/inky`) has
+`build(html, options)`. The WASM module still cannot read files itself, so
+the package gives them to it: from `basePath`, a directory on disk, or from
+`files`, an object of path to content. `build` resolves
+`<layout src="...">`, `<include src="...">` and `<link href="*.scss">`,
+takes the same options as `build` in the other languages
+(`bulletproof_buttons` among them), and gives the same email as
+`inky build`. See the
+[Node.js section of the Inky docs](https://github.com/foundation/inky/blob/develop/docs/bindings.md#nodejs).
 
-So this port uses **two driver paths**, chosen per example:
+The examples have not been ported to `build` yet. Where a header comment in
+an example or in `lib/` says that the WASM binding cannot resolve files, or
+that it has no `build`, read it as the reason at the time the example was
+written.
+
+Until the port, the suite keeps the **two driver paths** it was written
+with, chosen per example:
 
 - **WASM binding directly** (`lib/wasm.mjs`) — examples **01, 06, 07**.
   These never needed a layout: 06's `validate` and 07's
   `migrate`/`transformInline` operate on a legacy template and its migrated
   form that are bare components with no filesystem refs, and neither
   `validate` nor `migrate` needs `build`'s filesystem resolution in the
-  first place — exactly the gap above, and exactly why these two land on
-  WASM directly instead of the CLI.
+  first place, which is why these two call the WASM binding directly
+  instead of the CLI.
 - **`inky` CLI subprocess** (`lib/cli.mjs`) — examples **02, 03, 04, 05,
   08, 09, 10**. These need real `<layout>`/`<include>`/`<link
   href="*.scss">` resolution (02, 03, 04, 05, 08, and both capstones'
-  `emails/` trees), or (08 specifically) an option the WASM binding
-  doesn't expose at all (`bulletproof_buttons` — `transform_hybrid()`
-  takes no such parameter). Every such example shells out to a real `inky
+  `emails/` trees); 08 also needs `bulletproof_buttons`, which
+  `transform_hybrid()` does not take. The package's `build` now does both
+  in-process, but when the examples were written only the CLI could.
+  Every such example shells out to a real `inky
   build`/`validate`/`migrate` invocation rather than faking the API
   surface, and says so in its own header comment.
 
@@ -147,8 +152,8 @@ referencing `shared/` — see SUITE.md's "two fixture conventions" for why.
 - **08-outlook-hybrid** uses the CLI even though it sits in the same
   "05–08" grouping the porting brief associated with the WASM path — two
   independent reasons: it needs the shared layout/theme (filesystem), and
-  `bulletproof_buttons` has no WASM-exposed equivalent at all
-  (`transform_hybrid()` takes no such parameter). See that example's
+  `transform_hybrid()` takes no `bulletproof_buttons` parameter (the
+  package's `build`, added in 2.0.0-beta.13, does). See that example's
   `run.mjs` header comment.
 - **10-twig-cms** substitutes **nunjucks** for Twig (no Twig binding exists
   for Node); the template file is `newsletter.inky.njk`, not
