@@ -2,7 +2,7 @@
   "name": "inky-example-node",
   "version": "2.0.0",
   "private": true,
-  "description": "Inky example suite: Node.js port (WASM binding + inky CLI subprocess)",
+  "description": "Inky example suite: Node.js port (the @foundation/inky npm package)",
   "type": "module",
   "engines": {
     "node": ">=18"
@@ -13,6 +13,7 @@
     "send": "node send.mjs"
   },
   "dependencies": {
+    "@foundation/inky": "2.0.0-beta.14",
     "nunjucks": "^3.2.4"
   }
 }

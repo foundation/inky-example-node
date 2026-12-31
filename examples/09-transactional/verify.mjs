@@ -14,13 +14,13 @@ const dist = inkyExample("09-transactional");
 let failures = 0;
 
 // EmailRenderer.render()'s cache-hit path returns { warnings: [] }
-// unconditionally (see lib/email-renderer.mjs) — it never re-runs the CLI
+// unconditionally (see lib/email-renderer.mjs) — it never re-runs the
 // build on a hit, so it has no warnings to report, not because the
 // template is actually warning-clean. Asserting "zero warnings" against a
 // run that's all cache hits would therefore pass even if the templates
 // were full of warnings, as long as a prior run had ever cached them. So:
 // clear the cache first, run once COLD and assert zero warnings from THAT
-// run (the only run that actually asks the CLI to build), then run again
+// run (the only run that actually builds), then run again
 // and confirm the second run is all cache hits.
 const cacheDir = path.join(__dirname, "cache");
 if (fs.existsSync(cacheDir)) {

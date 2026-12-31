@@ -5,17 +5,15 @@
  * (<container>, <row>, <column>, <button>, ...) into the table-based HTML
  * email clients actually render. One call, no layout, no theme, no data.
  *
- * This is the one example that ports as-is to Node: transform() is fully
- * supported over the WASM binding (see README "Node exception" — every
- * other example either uses the WASM binding for a filesystem-free lesson,
- * or shells out to the `inky` CLI).
+ * transform() comes from the npm package `@foundation/inky`. The package
+ * runs the Inky engine in process, as WebAssembly.
  */
 
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { inkyExample } from "../../bootstrap.mjs";
-import { transform } from "../../lib/wasm.mjs";
+import { transform } from "@foundation/inky";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const dist = inkyExample("01-quickstart");

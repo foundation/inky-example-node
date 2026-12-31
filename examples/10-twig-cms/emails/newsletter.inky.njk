@@ -5,8 +5,7 @@
   Written for CMS integrators shipping inky inside a Jinja-family-templated
   CMS (Total CMS's own engine is Twig; this Node port stands in with
   nunjucks, the closest Jinja-family engine in the Node ecosystem, since
-  the WASM binding has no Twig equivalent to call from JS — see this repo's
-  README "Node exception"). This file mixes inky's own tags (<layout>,
+  there is no Twig for Node). This file mixes inky's own tags (<layout>,
   <container>, <raw>, ...) with real nunjucks syntax ({{ }}, {% %},
   filters). There are two valid orders to combine them — see run.mjs one
   level up, which builds both, times them, and asserts they agree for one
@@ -14,21 +13,21 @@
   Twig- or nunjucks-specific, so they carry over to this port unchanged.
 
   This file lives inside emails/ — the self-contained base_path run.mjs
-  passes to the CLI build (see emails/layouts/main.html for the base-root
+  passes to build() (see emails/layouts/main.html for the base-root
   resolution rule this whole tree follows: every src/href below is
   root-relative, with no parent-directory traversal, regardless of which
   file references it).
 
-  ORDER A — nunjucks first, then inky (`inky build`, no `--data` option).
+  ORDER A — nunjucks first, then inky (build(), no `data` option).
   nunjucks renders the FULL document — substituting every {{ }} and
   expanding the {% for %} loop below — before inky ever sees it; inky then
   only does component transform, SCSS, and CSS inlining. Simple, always
   correct, but costs a full inky build PER RECIPIENT.
 
   ORDER B — inky first (the CMS fast path), then nunjucks per recipient.
-  `inky build` runs ONCE, on this raw file — all nunjucks syntax passes
+  build() runs ONCE, on this raw file — all nunjucks syntax passes
   through untouched (inky's own MiniJinja merge step is simply skipped when
-  --data isn't passed; see 03-data-merge). That one build does
+  `data` isn't passed; see 03-data-merge). That one build does
   layout/include resolution, component transform, and CSS inlining a
   single time, producing a "shell" that still contains literal nunjucks
   syntax — cache THAT instead of re-doing the inky build for every
@@ -56,7 +55,7 @@
   from this: <raw> content is re-injected before CSS inlining runs, so it
   is NOT invisible to the inliner. The product rows below carry explicit
   style="" attributes for a different reason — THIS example builds with
-  --no-inline-css (see the CSS INLINING CONSTRAINT section below), so no
+  `inline_css: false` (see the CSS INLINING CONSTRAINT section below), so no
   per-tag styles are inlined for anything in this document, and the rows
   have to style themselves.
 
@@ -89,24 +88,24 @@
      the comment there for why that's principled and not a cop-out.
 
   CSS INLINING CONSTRAINT — both builds (Order A and Order B) must use
-  --no-inline-css. CSS inlining runs a separate HTML5 parse over inky's
+  `inline_css: false`. CSS inlining runs a separate HTML5 parse over inky's
   component-transform output. At shell-build time (Order B), the <raw>-
   wrapped loop remains literal {% for %}/{% endfor %} text sitting beside a
   <tr> inside <tbody>. That second parse's foster-parenting rules relocate
   bare template text out of the table, the same failure mode that <raw>
-  prevents during the first parse. Setting --no-inline-css sidesteps the
+  prevents during the first parse. Setting `inline_css: false` sidesteps the
   second parse entirely, keeping both orders byte-comparable (framework CSS
   still ships the compiled theme as a <style> block). See run.mjs's comment
   for the full detail. This constraint does not apply to templates that
   merge all data before inky runs (see 09-transactional, which uses the
-  CLI's default inline_css: true).
+  default inline_css: true).
 
-  Inky's OWN --data option (see 03-data-merge, 09-transactional) speaks a
+  Inky's OWN `data` option (see 03-data-merge, 09-transactional) speaks a
   MiniJinja dialect that is syntax-compatible with Jinja-family engines for
   the simple cases used here — {{ var }}, {% if %}, {% for %} mean the
-  same thing to inky, Twig, and nunjucks alike. Reach for --data alone when
+  same thing to inky, Twig, and nunjucks alike. Reach for `data` alone when
   a template only needs that. Reach for a real templating engine, as here,
-  when you need something a CMS's own engine already provides that --data
+  when you need something a CMS's own engine already provides that `data`
   can't: filters, functions, macros, template inheritance. The
   `loyalty_badge` filter below (registered in JS, in run.mjs) is a
   genuinely nunjucks-only feature — inky's data merge has no mechanism for

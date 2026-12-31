@@ -3,36 +3,29 @@
  *
  * Every transactional/marketing email should ship with a plain-text
  * alternative for clients that prefer it (and for spam filters that
- * penalize HTML-only mail). The CLI's --plain-text flag asks `inky build`
- * to derive one from the same source, alongside the HTML.
+ * penalize HTML-only mail). The `plain_text` option asks build() to derive
+ * one from the same source, alongside the HTML.
  *
- * NODE EXCEPTION: digest.inky wraps its content in the same shared brand
- * <layout src="../../shared/layout.html"> the PHP reference uses, which
- * requires filesystem resolution the WASM binding doesn't have (see this
- * repo's README "Node exception"). This example shells out to the `inky`
- * CLI (`inky build --plain-text`) as a subprocess instead — see
- * lib/cli.mjs. digest.inky is byte-identical to the PHP reference; only
- * the driver differs.
- *
- * NOTE: --plain-text only writes a sibling .txt file when the input is a
- * real file with -o set (see lib/cli.mjs's buildFile doc comment) —
- * exactly what this example does.
+ * digest.inky is byte-identical to the PHP reference.
  */
 
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { build } from "@foundation/inky";
 import { inkyExample } from "../../bootstrap.mjs";
-import { buildFile } from "../../lib/cli.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const dist = inkyExample("05-plain-text");
 
-// base_path (this file's own directory, examples/05-plain-text/) anchors
-// digest.inky's <layout src="../../shared/layout.html">.
-const input = path.join(__dirname, "digest.inky");
-const output = path.join(dist, "digest.html");
+const source = fs.readFileSync(path.join(__dirname, "digest.inky"), "utf-8");
 
-const { html, text, warnings } = buildFile(input, { output, plainText: true });
+// basePath (this file's own directory, examples/05-plain-text/) anchors
+// digest.inky's <layout src="../../shared/layout.html">.
+const { html, text, warnings } = build(source, { basePath: __dirname, plain_text: true });
+
+fs.writeFileSync(path.join(dist, "digest.html"), html);
+fs.writeFileSync(path.join(dist, "digest.txt"), text);
 
 for (const warning of warnings) {
   console.error(`warning: ${warning}`);

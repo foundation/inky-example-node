@@ -6,10 +6,8 @@
  * but don't block). validateOrFail() below is the reusable gate — copy it
  * straight into a CI step or a pre-send hook.
  *
- * NODE PATH: this example uses the WASM binding directly (validate()) —
- * validate operates on the source transformed by the bare component
- * pipeline, not the full build, so it needs no filesystem access and has
- * no CLI dependency at all, unlike most of this suite's other examples.
+ * validate() comes from the npm package `@foundation/inky`. It checks the
+ * template as a string and returns the diagnostics as a list of objects.
  *
  * RUNNER SEAM — read this before changing how this file is invoked:
  *   - `node run.mjs <path> [<path> ...]` is the REAL gate. It calls
@@ -32,8 +30,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { validate } from "@foundation/inky";
 import { inkyExample } from "../../bootstrap.mjs";
-import { validate } from "../../lib/wasm.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const dist = inkyExample("06-validate-gate");

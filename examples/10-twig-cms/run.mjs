@@ -10,46 +10,45 @@
  * above that check for exactly what "the same" means and why), and times
  * both paths.
  *
- * NODE EXCEPTION + engine substitution: the CMS in SUITE.md's own framing
- * is Twig-based (Total CMS); this Node port uses nunjucks, the closest
- * Jinja-family templating engine available in the Node ecosystem — no
- * change to the LESSON (order, <raw>, --no-inline-css), only to which
- * engine plays "the CMS's own templating engine" role. Both `inky build`
- * calls below shell out to the CLI (see lib/cli.mjs and this repo's README
- * "Node exception") since the WASM binding can't resolve this tree's
- * <layout>/<link>.
+ * Engine substitution: the CMS in SUITE.md's own framing is Twig-based
+ * (Total CMS); this Node port uses nunjucks, the closest Jinja-family
+ * templating engine available in the Node ecosystem — no change to the
+ * LESSON (order, <raw>, `inline_css: false`), only to which engine plays
+ * "the CMS's own templating engine" role. Both builds below call build()
+ * of the npm package `@foundation/inky`, in process.
  *
  * emails/ is this capstone's self-contained base_path — the same
  * base-root convention as 09-transactional's EmailRenderer tree (one
  * root, layouts/themes/includes underneath, everything root-relative, no
  * traversal outside it — see emails/layouts/main.html for the resolution
- * rule). Both CLI build calls below resolve base_path against emails/
- * (Order A via stdin+cwd, Order B via the real file's own directory).
+ * rule). Both build() calls below pass emails/ as `basePath`.
  */
 
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { build } from "@foundation/inky";
 import nunjucks from "nunjucks";
 import { inkyExample } from "../../bootstrap.mjs";
-import { buildFile, buildStdin } from "../../lib/cli.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const dist = inkyExample("10-twig-cms");
 const emailsDir = path.join(__dirname, "emails");
 
-// This is trusted, already-authored template content, not user input, so
-// autoescape is off — matching how inky's own --data merge behaves (no
-// HTML escaping). It also keeps the two orders comparable: the SAME
-// nunjucks environment renders in both orders, so whatever escaping policy
-// is chosen applies identically either way; only the ORDER of nunjucks vs.
-// inky differs between them.
-const env = new nunjucks.Environment(new nunjucks.FileSystemLoader(emailsDir), { autoescape: false });
+// autoescape stays on. In both orders nunjucks fills in the values and
+// Inky gets no `data`, and Inky does not escape a value that it did not
+// fill in. So the escaping of nunjucks is the only one: a name such as
+// "<b>Ada" shows as text and adds no markup. (Inky's own `data` merge
+// escapes every value too, see 03-data-merge.) This template inserts no
+// trusted HTML, so it needs no `safe` filter. The SAME nunjucks
+// environment renders in both orders; only the ORDER of nunjucks vs. inky
+// differs between them.
+const env = new nunjucks.Environment(new nunjucks.FileSystemLoader(emailsDir), { autoescape: true });
 
-// Genuinely nunjucks-only: inky's own --data merge (MiniJinja) has no
+// Genuinely nunjucks-only: inky's own `data` merge (MiniJinja) has no
 // mechanism for user-registered filters. `|upper` in the template proves
 // ordinary Jinja-family syntax works; this filter proves real engine
-// extensibility that --data alone cannot reach.
+// extensibility that `data` alone cannot reach.
 env.addFilter("loyalty_badge", (tier) => {
   if (tier === "gold") return "Gold roaster";
   if (tier === "silver") return "Silver roaster";
@@ -77,30 +76,36 @@ function newsletterContext(recipient) {
   };
 }
 
-const rawSourcePath = path.join(emailsDir, "newsletter.inky.njk");
+const rawSource = fs.readFileSync(path.join(emailsDir, "newsletter.inky.njk"), "utf-8");
 
-// --no-inline-css in BOTH builds below is load-bearing, not cosmetic — see
-// the comment above Order B's build call for why.
-const buildOptions = { noInlineCss: true };
+// `inline_css: false` in BOTH builds below is load-bearing, not cosmetic —
+// see the comment above Order B's build call for why. There is no `data`
+// option in either build: nunjucks fills in the values.
+const buildOptions = { basePath: emailsDir, inline_css: false };
+
+// The first build in a new process takes longer, because the engine
+// starts. Build once before the clocks start, so that both orders are
+// timed alike.
+build(rawSource, buildOptions);
 
 // --- Order A: nunjucks first, then a full inky build, once PER RECIPIENT ---
 const startA = process.hrtime.bigint();
 const orderAOutputs = [];
 for (const recipient of recipients) {
   const rendered = env.render("newsletter.inky.njk", newsletterContext(recipient));
-  const { html } = buildStdin(rendered, buildOptions, emailsDir);
+  const { html } = build(rendered, buildOptions);
   orderAOutputs.push(html);
 }
 const durationA = Number(process.hrtime.bigint() - startA) / 1_000_000;
 
 // --- Order B: inky ONCE (the shell), then nunjucks per recipient ----------
 const startB = process.hrtime.bigint();
-// No --data option: nunjucks' {{ }} and {% %} pass through untouched (same
+// No `data` option: nunjucks' {{ }} and {% %} pass through untouched (same
 // no-op behavior as 03-data-merge without data merge). The <raw>-wrapped
 // loop is the part that would otherwise be corrupted by HTML5 table
 // foster-parenting — see the header comment in newsletter.inky.njk.
 //
-// --no-inline-css here (and, to match, in Order A above too) works around
+// `inline_css: false` here (and, to match, in Order A above too) works around
 // a real inky-core limitation found while building this example: <raw>
 // only protects its content from the FIRST HTML5 parse (component
 // transform). CSS inlining runs a SEPARATE parse over that transform's
@@ -114,10 +119,13 @@ const startB = process.hrtime.bigint();
 // is always fully merged before inky ever runs (09-transactional); it's
 // specifically the survives-the-build, fill-in-later shape here that
 // needs this.
-const { html: shell } = buildFile(rawSourcePath, buildOptions);
+const { html: shell } = build(rawSource, buildOptions);
+// Compile the shell once too. renderString() would compile it again for
+// each recipient, and that takes about as long as an Inky build.
+const shellTemplate = nunjucks.compile(shell, env);
 const orderBOutputs = [];
 for (const recipient of recipients) {
-  orderBOutputs.push(env.renderString(shell, newsletterContext(recipient)));
+  orderBOutputs.push(shellTemplate.render(newsletterContext(recipient)));
 }
 const durationB = Number(process.hrtime.bigint() - startB) / 1_000_000;
 

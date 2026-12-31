@@ -3,16 +3,15 @@
  *
  * A realistic three-email transactional set for Northwind Coffee — welcome,
  * receipt, password reset — built with EmailRenderer (lib/email-renderer.mjs)
- * instead of raw CLI calls in this file. This is the shape a real app uses:
+ * instead of raw build() calls in this file. This is the shape a real app uses:
  * one shared theme, one template directory, JSON data per email, and a
  * build-shell cache so re-rendering the same email (e.g. a retried send)
  * skips redoing the work.
  *
- * NODE EXCEPTION: EmailRenderer wraps the `inky` CLI (see lib/cli.mjs and
- * this repo's README "Node exception") rather than an in-process build()
- * call — the WASM binding has no filesystem access, so it can't resolve
- * this tree's <layout>/<include>/<link>. The emails/ tree, data/, and the
- * cache/ convention are otherwise identical to the PHP reference.
+ * EmailRenderer wraps build() of the npm package `@foundation/inky`. The
+ * build runs in process and reads this tree's <layout>/<include>/<link>
+ * from emails/. The emails/ tree, data/, and the cache/ convention are
+ * identical to the PHP reference.
  *
  * Run this file twice in a row to see the cache take effect on the second
  * pass — `npm run examples`/`verify` already does, via run-all.mjs and
@@ -33,7 +32,7 @@ const cacheDir = path.join(__dirname, "cache");
 // real CMS) at — one self-contained base_path, everything under it
 // root-relative (layouts/, themes/, includes/ — see emails/layouts/main.html
 // for the resolution rule), no traversal outside the tree at all. It's the
-// same base_path EmailRenderer's templateDir doubles as for the CLI build;
+// same base_path EmailRenderer's templateDir doubles as for the build;
 // template filenames passed to render() below are therefore bare
 // "....inky" names, relative to emails/ itself.
 const renderer = new EmailRenderer(

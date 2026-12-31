@@ -3,10 +3,17 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { createRequire } from "node:module";
+import { version } from "@foundation/inky";
 import { ROOT } from "./bootstrap.mjs";
 
 const verify = process.argv.includes("--verify");
 let failures = 0;
+
+// Say which Inky the examples use: the published package in node_modules,
+// or a local checkout that node_modules links to (see the README).
+const inkyDir = path.dirname(createRequire(import.meta.url).resolve("@foundation/inky"));
+console.log(`Inky ${version()} from ${path.relative(ROOT, inkyDir)}`);
 
 const examplesDir = path.join(ROOT, "examples");
 const names = fs
